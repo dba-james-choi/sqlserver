@@ -16,13 +16,24 @@ fi
 
 mkdir -p "$HOME/.oci"
 umask 177
-echo "$OCI_PRIVATE_KEY_B64" | base64 -d > "$HOME/.oci/oci_api_key.pem"
+
+# Environment variables pasted through a browser textarea can pick up stray
+# \r (CRLF) or trailing whitespace, which silently corrupts OCIDs and breaks
+# base64 decoding of the key. Strip that out before writing anything.
+clean_var() { printf '%s' "$1" | tr -d '\r' | sed -e 's/[[:space:]]*$//' -e 's/^[[:space:]]*//'; }
+OCI_USER_C=$(clean_var "$OCI_USER")
+OCI_FINGERPRINT_C=$(clean_var "$OCI_FINGERPRINT")
+OCI_TENANCY_C=$(clean_var "$OCI_TENANCY")
+OCI_REGION_C=$(clean_var "$OCI_REGION")
+OCI_PRIVATE_KEY_B64_C=$(printf '%s' "$OCI_PRIVATE_KEY_B64" | tr -d '[:space:]')
+
+printf '%s' "$OCI_PRIVATE_KEY_B64_C" | base64 -d > "$HOME/.oci/oci_api_key.pem"
 cat > "$HOME/.oci/config" <<EOF
 [DEFAULT]
-user=$OCI_USER
-fingerprint=$OCI_FINGERPRINT
-tenancy=$OCI_TENANCY
-region=$OCI_REGION
+user=$OCI_USER_C
+fingerprint=$OCI_FINGERPRINT_C
+tenancy=$OCI_TENANCY_C
+region=$OCI_REGION_C
 key_file=$HOME/.oci/oci_api_key.pem
 EOF
 
